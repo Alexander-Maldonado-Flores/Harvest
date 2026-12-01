@@ -1,14 +1,26 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Botanical from "../../components/Botanical";
 import Screen from "../../components/Screen";
 import { gardenPreview } from "../../constants/gardenPreview";
+import { calculateTrackedFunds, formatCents, getAccounts } from "../../services/accountService";
 import { cardStyle, colors, serif, spacing, touchTarget } from "../../constants/theme";
 
 export default function Dashboard() {
   const router = useRouter();
   const [amountsVisible, setAmountsVisible] = useState(true);
+  const [accounts, setAccounts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    getAccounts()
+      .then((data) => setAccounts(data))
+      .catch((err) => setError(err.message || "Failed to fetch accounts"))
+      .finally(() => setLoading(false));
+  }, []);
+  const trackedFunds = calculateTrackedFunds(accounts);
   const visibleAmount = (amount) => amountsVisible ? amount : "Hidden";
   return (
     <Screen includeBottomInset={false} contentContainerStyle={styles.content}>
@@ -17,6 +29,8 @@ export default function Dashboard() {
         <Text style={styles.slogan}>You reap what you sow.</Text>
       </View>
       <Text style={styles.note}>Sample data · Backend connection pending</Text>
+      {loading && <Text style={styles.note}>Loading accounts…</Text>}
+      {error && <Text style={styles.note}>Could not load accounts: {error}</Text>}
 
       <View style={[cardStyle, styles.balanceCard]}>
         <View style={styles.balanceHeader}>
@@ -29,15 +43,15 @@ export default function Dashboard() {
             <Text style={styles.privacyText}>{amountsVisible ? "Hide amounts" : "Show amounts"}</Text>
           </Pressable>
         </View>
-        <Text style={styles.balance}>{visibleAmount(gardenPreview.harvestBalance)}</Text>
+        <Text style={styles.balance}>{visibleAmount(formatCents(trackedFunds))}</Text>
         <View style={styles.breakdown}>
           <View style={styles.breakdownItem}>
             <Text style={styles.note}>Tracked funds</Text>
-            <Text style={styles.breakdownAmount}>{visibleAmount(gardenPreview.trackedFunds)}</Text>
+            <Text style={styles.breakdownAmount}>{visibleAmount(formatCents(trackedFunds))}</Text>
           </View>
           <View style={styles.breakdownItem}>
             <Text style={styles.note}>Outstanding debt</Text>
-            <Text style={styles.breakdownAmount}>{visibleAmount(gardenPreview.outstandingDebt)}</Text>
+            <Text style={styles.breakdownAmount}>{visibleAmount("Not tracked yet")}</Text>
           </View>
         </View>
         <Text style={styles.note}>Tracked funds minus outstanding debt</Text>
