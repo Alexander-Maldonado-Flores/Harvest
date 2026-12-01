@@ -1,79 +1,192 @@
-import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { Button, ErrorText, Field } from "./Form";
+import { useRef, useState } from "react";
+import { Text, StyleSheet } from "react-native";
+
 import Sheet from "./Sheet";
-import { colors, spacing, touchTarget } from "../constants/theme";
+import {
+  Button,
+  ErrorText,
+  Field,
+  Chips,
+} from "./Form";
 
-const kinds = ["Deposit", "Withdrawal", "Income", "Expense", "Debt payment"].map((name) => ({
-  value: "Planned " + name.toLowerCase(),
-  label: name,
-}));
-const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+import { createSchedule } from "../services/scheduleService";
 
-export default function ScheduleActivitySheet({ activity, selectedDate, close, save, remove }) {
-  const [name, setName] = useState(activity?.name ?? "");
-  const [date, setDate] = useState(activity?.date ?? selectedDate);
-  const [amount, setAmount] = useState(activity?.amountInput ?? "");
-  const [kind, setKind] = useState(activity?.kind ?? kinds[0].value);
+import {
+  parseCents,
+  validateDate,
+} from "../services/financialInput";
+
+import { colors, spacing } from "../constants/theme";
+
+const frequencies = [
+  { value: "once", label: "Once" },
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "biweekly", label: "Every 2 weeks" },
+  { value: "monthly", label: "Monthly" },
+  { value: "yearly", label: "Yearly" },
+];
+
+export default function ScheduleActivitySheet({
+  accounts,
+  selectedDate,
+  close,
+  save,
+}) {
+  const [accountId, setAccountId] = useState(
+    accounts[0]?.id ?? null
+  );
+
+  const [name, setName] = useState("");
+  const [date, setDate] = useState(selectedDate);
+  const [endDate, setEndDate] = useState("");
+  const [amount, setAmount] = useState("");
+  const [type, setType] = useState("deposit");
+  const [frequency, setFrequency] = useState("once");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  function submit() {
-    const input = amount.trim();
-    if (!name.trim()) {
-      setError("Enter an activity name.");
-      return;
+  const busy = useRef(false);
+
+  async function submit() {
+    if (busy.current) return;
+
+    busy.current = true;
+    setSaving(true);
+    setError("");
+
+    try {
+      if (!accountId) {
+        throw new Error("Select a financial account.");
+      }
+
+      if (!name.trim()) {
+        throw new Error("Enter an activity name.");
+      }
+
+      const start = validateDate(date);
+
+      const end =
+        frequency !== "once" && endDate.trim()
+          ? validateDate(endDate)
+          : null;
+
+      if (end && end < start) {
+        throw new Error("End date cannot precede start date.");
+      }
+
+      const schedule = await createSchedule({
+        account_id: accountId,
+        transaction_type: type,
+        amount_cents: parseCents(amount),
+        description: name.trim(),
+        frequency,
+        start_date: start,
+        end_date: end,
+      });
+
+      save(schedule);
+    } catch (err) {
+      setError(
+        err.message + " Check the Calendar before retrying."
+      );
+    } finally {
+      busy.current = false;
+      setSaving(false);
     }
-    if (!/^\d{1,9}(?:\.\d{1,2})?$/.test(input) || Number(input) <= 0) {
-      setError("Enter a positive dollar amount with up to two decimal places.");
-      return;
-    }
-    const day = date.trim();
-    const parsed = new Date(day);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < "1900-01-01" || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day) {
-      setError("Enter a valid date from 1900 onward in YYYY-MM-DD format.");
-      return;
-    }
-    save({ name: name.trim(), kind, date: day, amountInput: input, amount: dollars.format(Number(input)) });
   }
 
   return (
-    <Sheet title={activity ? "Edit planned activity" : "Schedule activity"} close={close}>
-      <Text style={styles.note}>One-time demo activity · This session only</Text>
-      <Field label="Activity name" value={name} onChangeText={setName} maxLength={80} />
-      <View style={styles.types}>
-        <Text style={styles.label}>Activity type</Text>
-        <View accessibilityRole="radiogroup" style={styles.options}>
-          {kinds.map(({ value, label }) => (
-            <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: kind === value }}
-              onPress={() => setKind(value)} style={[styles.option, kind === value && styles.selected]}>
-              <Text style={styles.label}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-      <Field label="Amount (USD)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" maxLength={12} />
-      <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} maxLength={10} autoCorrect={false} />
+    <Sheet
+      title="Schedule activity"
+      close={() => {
+        if (!busy.current) close();
+      }}
+    >
+      <Text style={styles.note}>
+        Plan future financial activity. Scheduled activity
+        does not change your current account balance.
+      </Text>
+
+      <Field
+        label="Activity name"
+        value={name}
+        onChangeText={setName}
+        maxLength={80}
+        editable={!saving}
+      />
+
+      <Chips
+        label="Financial account"
+        options={accounts.map((account) => ({
+          value: account.id,
+          label: account.name,
+        }))}
+        value={accountId}
+        onChange={setAccountId}
+        disabled={saving}
+      />
+
+      <Chips
+        label="Activity type"
+        options={[
+          { value: "deposit", label: "Deposit" },
+          { value: "withdrawal", label: "Withdrawal" },
+        ]}
+        value={type}
+        onChange={setType}
+        disabled={saving}
+      />
+
+      <Field
+        label="Amount (USD)"
+        value={amount}
+        onChangeText={setAmount}
+        keyboardType="decimal-pad"
+        editable={!saving}
+      />
+
+      <Field
+        label="Start date (YYYY-MM-DD)"
+        value={date}
+        onChangeText={setDate}
+        maxLength={10}
+        editable={!saving}
+      />
+
+      <Chips
+        label="Frequency"
+        options={frequencies}
+        value={frequency}
+        onChange={setFrequency}
+        disabled={saving}
+      />
+
+      {frequency !== "once" && (
+        <Field
+          label="End date (optional)"
+          value={endDate}
+          onChangeText={setEndDate}
+          placeholder="YYYY-MM-DD"
+          maxLength={10}
+          editable={!saving}
+        />
+      )}
+
       <ErrorText>{error}</ErrorText>
-      <View style={styles.actions}>
-        <Button title={activity ? "Save changes" : "Add to schedule"} onPress={submit} />
-        {activity && (
-          <Button title="Remove activity" kind="secondary" onPress={() => Alert.alert(
-            "Remove planned activity?",
-            activity.name,
-            [{ text: "Keep", style: "cancel" }, { text: "Remove", style: "destructive", onPress: remove }],
-          )} />
-        )}
-      </View>
+
+      <Button
+        title={saving ? "Saving..." : "Add to schedule"}
+        disabled={saving || !accounts.length}
+        onPress={submit}
+      />
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  note: { color: colors.muted, marginBottom: spacing.medium },
-  actions: { gap: spacing.small },
-  types: { gap: spacing.small, marginBottom: spacing.medium },
-  label: { color: colors.ink, fontWeight: "700" },
-  options: { flexDirection: "row", flexWrap: "wrap", gap: spacing.small },
-  option: { minHeight: touchTarget, justifyContent: "center", paddingHorizontal: 12, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: 12 },
-  selected: { backgroundColor: colors.greenPale, borderColor: colors.greenDark, borderWidth: 2 },
+  note: {
+    color: colors.muted,
+    marginBottom: spacing.medium,
+  },
 });

@@ -1,49 +1,101 @@
-import { createContext, useContext, useRef, useState } from "react";
-import { gardenPreview } from "../constants/gardenPreview";
+// Harvest Garden State Provider
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
+import { getBuckets } from "../services/bucketService";
+import { getGoals } from "../services/goalService";
 
 const BucketPreviewContext = createContext(null);
-const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-
-function describeDraft(bucket) {
-  const money = dollars.format(Number(bucket.previewAmount));
-  return {
-    ...bucket,
-    amountLabel: bucket.type === "payoff"
-      ? money + " remaining of " + money
-      : "$0.00 saved of " + money,
-    progress: 0,
-  };
-}
 
 export function BucketPreviewProvider({ children }) {
-  const [buckets, setBuckets] = useState(gardenPreview.buckets);
-  const nextId = useRef(0);
+  const [buckets, setBuckets] = useState([]);
+  const [goals, setGoals] = useState([]);
 
-  function create(values) {
-    const bucket = describeDraft({ ...values, id: "preview-" + nextId.current++ });
-    setBuckets((previous) => [bucket, ...previous]);
-  }
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  function edit(id, values) {
-    setBuckets((previous) => previous.map((bucket) => {
-      if (bucket.id !== id) return bucket;
-      return bucket.previewAmount === undefined
-        ? { ...bucket, name: values.name, previewApy: values.previewApy }
-        : describeDraft({ ...bucket, ...values });
-    }));
-  }
+  const requestId = useRef(0);
 
-  function remove(id) {
-    setBuckets((previous) => previous.filter((bucket) => bucket.id !== id));
-  }
+  const refresh = useCallback(async () => {
+    const currentRequest = ++requestId.current;
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const [bucketData, goalData] = await Promise.all([
+        getBuckets(),
+        getGoals(),
+      ]);
+
+      if (
+        !Array.isArray(bucketData) ||
+        !Array.isArray(goalData)
+      ) {
+        throw new Error("Invalid garden response.");
+      }
+
+      if (currentRequest !== requestId.current) {
+        return false;
+      }
+
+      setBuckets(bucketData);
+      setGoals(goalData);
+
+      return true;
+    } catch (err) {
+      if (currentRequest === requestId.current) {
+        setError(
+          err.message || "Unable to load your garden."
+        );
+      }
+
+      return false;
+    } finally {
+      if (currentRequest === requestId.current) {
+        setLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+
+    return () => {
+      requestId.current++;
+    };
+  }, [refresh]);
 
   return (
-    <BucketPreviewContext.Provider value={{ buckets, create, edit, remove }}>
+    <BucketPreviewContext.Provider
+      value={{
+        buckets,
+        goals,
+        loading,
+        error,
+        refresh,
+      }}
+    >
       {children}
     </BucketPreviewContext.Provider>
   );
 }
 
 export function useBucketPreview() {
-  return useContext(BucketPreviewContext);
+  const context = useContext(BucketPreviewContext);
+
+  if (!context) {
+    throw new Error(
+      "Garden state provider is unavailable."
+    );
+  }
+
+  return context;
 }
