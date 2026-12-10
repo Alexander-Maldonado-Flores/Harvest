@@ -1,3 +1,4 @@
+//Retrieves account data from the backend when the dashboard loads
 import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -20,7 +21,9 @@ export default function Dashboard() {
       .catch((err) => setError(err.message || "Failed to fetch accounts"))
       .finally(() => setLoading(false));
   }, []);
+//calculate tracked funds from the retrieved accounts
   const trackedFunds = calculateTrackedFunds(accounts);
+  //uses sample bucket data for the garden preview
   const visibleAmount = (amount) => amountsVisible ? amount : "Hidden";
   return (
     <Screen includeBottomInset={false} contentContainerStyle={styles.content}>

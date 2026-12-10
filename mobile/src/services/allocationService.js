@@ -1,5 +1,6 @@
-import { get, post } from "./api";
-
+import { get, post } from "./api"; //same thing here i just imported those methods
+/*basically we just get acllocations that are currently available on the backend
+ and submit new ones*/
 export const getAllocations = () =>
   get("/allocations");
 
