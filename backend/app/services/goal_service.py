@@ -12,6 +12,9 @@ from app.services.bucket_service import calculate_bucket_funding
 def get_user_goals(user_id):
     """Retrieve active financial goals belonging to a user."""
 
+    # Retrieves active financial goals belonging to the
+    # specified user while excluding archived goals.
+
     return Goal.query.filter_by(
         user_id=user_id,
         archived_at=None
@@ -27,6 +30,9 @@ def create_goal(
 ):
     """Create a financial goal for an existing user."""
 
+    # Validates the user identifier and normalizes
+    # the financial goal name.
+
     if type(user_id) is not int or user_id <= 0:
         raise ValueError("Invalid user ID.")
 
@@ -40,6 +46,9 @@ def create_goal(
 
     if len(name) > 100:
         raise ValueError("Goal name cannot exceed 100 characters.")
+
+    # Requires a positive financial target stored as
+    # integer cents within the database storage limit.
 
     if type(target_amount_cents) is not int:
         raise ValueError("Target amount must be integer cents.")
@@ -58,6 +67,9 @@ def create_goal(
 
     if user is None:
         raise ValueError("User does not exist.")
+
+    # Verifies that an optional associated bucket
+    # is active and belongs to the goal owner.
 
     if bucket_id is not None:
 
@@ -82,6 +94,9 @@ def create_goal(
     )
 
     db.session.add(goal)
+
+    # Commits the financial goal and rolls back
+    # the database session if persistence fails.
 
     try:
         db.session.commit()
@@ -109,6 +124,9 @@ def calculate_goal_progress(user_id, goal_id):
     if target <= 0:
         raise ValueError("Goal target must be positive.")
 
+    # Retrieves recorded funding from the associated
+    # bucket or defaults to zero for an independent goal.
+
     funding = 0
 
     if goal.bucket_id is not None:
@@ -116,6 +134,10 @@ def calculate_goal_progress(user_id, goal_id):
             user_id,
             goal.bucket_id
         )
+
+    # Calculates goal progress using Decimal arithmetic
+    # and rounds the percentage to two decimal places
+    # using conventional half-up rounding.
 
     percentage = (
         Decimal(funding)
@@ -125,6 +147,9 @@ def calculate_goal_progress(user_id, goal_id):
         Decimal("0.01"),
         rounding=ROUND_HALF_UP
     )
+
+    # Prevents the remaining target amount from becoming
+    # negative when funding exceeds the financial goal.
 
     remaining = max(0, target - funding)
 
@@ -147,6 +172,9 @@ def get_goal_summary(user_id, goal_id):
 
     if goal is None:
         raise ValueError("Active goal not found.")
+
+    # Combines stored goal information with calculated
+    # progress for consumption by the frontend.
 
     progress = calculate_goal_progress(
         user_id,

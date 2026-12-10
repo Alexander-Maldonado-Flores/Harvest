@@ -12,6 +12,7 @@ from app.services.goal_service import (
     get_goal_summary
 )
 
+# Groups REST API endpoints for financial goal management.
 
 goals_bp = Blueprint("goals", __name__)
 
@@ -29,6 +30,9 @@ def list_goals():
     goals = get_user_goals(user_id)
 
     result = []
+
+    # Combines stored goal information with calculated
+    # funding progress for the frontend.
 
     for goal in goals:
 
@@ -56,6 +60,9 @@ def add_goal():
             "error": "A JSON object is required."
         }), 400
 
+    # Validates the optional target date and converts
+    # its ISO string representation into a date object.
+
     target_date = data.get("target_date")
 
     if target_date is not None:
@@ -79,6 +86,9 @@ def add_goal():
             }), 400
 
     try:
+
+        # Delegates goal creation and financial validation
+        # to the goal service.
 
         goal = create_goal(
             user_id=user_id,

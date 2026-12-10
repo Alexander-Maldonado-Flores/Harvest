@@ -10,6 +10,8 @@ from app.services.recurrence_service import (
     generate_occurrence_dates
 )
 
+# Limits calendar event generation to prevent
+# excessively large financial event collections.
 
 MAX_CALENDAR_EVENTS = 10000
 
@@ -19,6 +21,9 @@ def get_user_schedules(user_id):
 
     if type(user_id) is not int or user_id <= 0:
         raise ValueError("Invalid user ID.")
+
+    # Retrieves active financial schedules in chronological
+    # order while excluding archived records.
 
     return ScheduledTransaction.query.filter_by(
         user_id=user_id,
@@ -41,6 +46,9 @@ def create_schedule(
 ):
     """Create a planned financial transaction."""
 
+    # Validates financial identifiers, transaction types
+    # and positive integer-cent amounts.
+
     if type(user_id) is not int or user_id <= 0:
         raise ValueError("Invalid user ID.")
 
@@ -59,6 +67,9 @@ def create_schedule(
     if amount_cents > 9223372036854775807:
         raise ValueError("Amount exceeds storage limit.")
 
+    # Validates recurrence frequency and ensures
+    # the optional end date does not precede the start date.
+
     if frequency not in SUPPORTED_FREQUENCIES:
         raise ValueError("Unsupported recurrence frequency.")
 
@@ -75,6 +86,9 @@ def create_schedule(
                 "End date cannot precede start date."
             )
 
+    # Normalizes optional schedule descriptions
+    # and enforces the maximum character length.
+
     if description is not None:
 
         if not isinstance(description, str):
@@ -86,6 +100,9 @@ def create_schedule(
             raise ValueError(
                 "Description cannot exceed 255 characters."
             )
+
+    # Verifies ownership and eligibility of the
+    # financial account associated with the schedule.
 
     account = Account.query.filter_by(
         id=account_id,
@@ -113,6 +130,9 @@ def create_schedule(
 
     db.session.add(schedule)
 
+    # Persists the planned transaction and rolls back
+    # the database session if the commit fails.
+
     try:
         db.session.commit()
 
@@ -130,6 +150,9 @@ def generate_calendar_events(
 ):
     """Generate planned events within an inclusive date range."""
 
+    # Validates the inclusive date range requested
+    # for calendar event generation.
+
     if type(range_start) is not date:
         raise ValueError("Invalid range start date.")
 
@@ -142,6 +165,9 @@ def generate_calendar_events(
     schedules = get_user_schedules(user_id)
 
     events = []
+
+    # Processes active schedules and verifies their
+    # associated financial account ownership.
 
     for schedule in schedules:
 
@@ -158,6 +184,9 @@ def generate_calendar_events(
         ):
             raise ValueError("Unsupported schedule account type.")
 
+        # Expands each recurring schedule into individual
+        # occurrence dates within the requested date range.
+
         occurrence_dates = generate_occurrence_dates(
             start_date=schedule.start_date,
             frequency=schedule.frequency,
@@ -165,6 +194,9 @@ def generate_calendar_events(
             range_end=range_end,
             end_date=schedule.end_date
         )
+
+        # Converts recurrence dates into planned calendar
+        # events while enforcing the maximum event limit.
 
         for occurrence_date in occurrence_dates:
 
@@ -187,6 +219,9 @@ def generate_calendar_events(
                 "transaction_date": occurrence_date.isoformat(),
                 "status": "planned"
             })
+
+    # Sorts calendar events chronologically and uses
+    # schedule IDs to resolve events on the same date.
 
     events.sort(
         key=lambda event: (

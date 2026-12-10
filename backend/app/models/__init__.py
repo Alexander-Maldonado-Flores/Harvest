@@ -1,4 +1,5 @@
-# Harvest database models
+# Centralizes all seven database models so they can be
+# imported and accessed throughout the Harvest backend.
 
 from .user import User
 from .account import Account

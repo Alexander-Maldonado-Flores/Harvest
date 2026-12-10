@@ -7,6 +7,8 @@ from app.services.recurrence_service import (
     generate_occurrence_dates
 )
 
+# Limits hypothetical schedules, generated events
+# and monetary amounts to supported ranges.
 
 MAX_SCENARIO_EVENTS = 10000
 MAX_SCENARIO_SCHEDULES = 100
@@ -14,6 +16,9 @@ MAX_AMOUNT_CENTS = 9223372036854775807
 
 
 def parse_scenario_date(value, field_name):
+
+    # Requires hypothetical transaction dates to use
+    # the canonical YYYY-MM-DD string format.
 
     if not isinstance(value, str):
         raise ValueError(
@@ -42,6 +47,9 @@ def generate_scenario_events(
 ):
     """Generate hypothetical events without database writes."""
 
+    # Validates the scenario date range and the
+    # structure of hypothetical schedule inputs.
+
     if type(range_start) is not date:
         raise ValueError("Invalid scenario start date.")
 
@@ -64,6 +72,9 @@ def generate_scenario_events(
 
     events = []
 
+    # Processes hypothetical schedules using sequential
+    # identifiers without creating database records.
+
     for index, schedule in enumerate(
         hypothetical_schedules,
         start=1
@@ -74,6 +85,9 @@ def generate_scenario_events(
                 "Each hypothetical schedule must be an object."
             )
 
+        # Restricts hypothetical activity to accounts
+        # included in the current financial projection.
+
         account_id = schedule.get("account_id")
 
         if (
@@ -83,6 +97,9 @@ def generate_scenario_events(
             raise ValueError(
                 "Scenario account not found."
             )
+
+        # Validates hypothetical transaction types
+        # and positive integer-cent monetary amounts.
 
         transaction_type = schedule.get(
             "transaction_type"
@@ -108,6 +125,9 @@ def generate_scenario_events(
                 "Invalid scenario amount."
             )
 
+        # Validates recurrence frequency and defaults
+        # unspecified schedules to one-time transactions.
+
         frequency = schedule.get(
             "frequency",
             "once"
@@ -117,6 +137,9 @@ def generate_scenario_events(
             raise ValueError(
                 "Unsupported scenario frequency."
             )
+
+        # Validates hypothetical schedule dates against
+        # the projection range and schedule boundaries.
 
         start_date = parse_scenario_date(
             schedule.get("start_date"),
@@ -142,6 +165,9 @@ def generate_scenario_events(
                     "Scenario end date cannot precede start date."
                 )
 
+        # Normalizes optional hypothetical transaction
+        # descriptions and enforces their length limit.
+
         description = schedule.get("description")
 
         if description is not None:
@@ -158,6 +184,9 @@ def generate_scenario_events(
                     "Scenario description is too long."
                 )
 
+        # Reuses the recurrence service to generate
+        # individual hypothetical financial event dates.
+
         occurrence_dates = generate_occurrence_dates(
             start_date=start_date,
             frequency=frequency,
@@ -165,6 +194,9 @@ def generate_scenario_events(
             range_end=range_end,
             end_date=end_date
         )
+
+        # Constructs temporary hypothetical event dictionaries
+        # while enforcing the scenario event limit.
 
         for occurrence_date in occurrence_dates:
 
@@ -187,6 +219,9 @@ def generate_scenario_events(
                 "transaction_date": occurrence_date.isoformat(),
                 "status": "hypothetical"
             })
+
+    # Returns hypothetical events in chronological order
+    # using scenario schedule identifiers to resolve date ties.
 
     events.sort(
         key=lambda event: (

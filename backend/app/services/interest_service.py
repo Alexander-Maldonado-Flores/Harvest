@@ -8,6 +8,8 @@ from decimal import (
     localcontext
 )
 
+# Defines the supported interest models and
+# compounding frequencies for financial projections.
 
 SUPPORTED_INTEREST_MODELS = (
     "none",
@@ -23,6 +25,8 @@ SUPPORTED_COMPOUNDING_PERIODS = (
     365
 )
 
+# Limits interest calculations to a 3650-day period.
+
 MAX_INTEREST_DAYS = 3650
 
 
@@ -34,6 +38,9 @@ def parse_annual_rate(annual_rate):
             "Annual rate must be a decimal string."
         )
 
+    # Validates the decimal string format and permits
+    # up to twelve fractional decimal places.
+
     if not re.fullmatch(
         r"(?:0|[1-9][0-9]*)(?:\.[0-9]{1,12})?",
         annual_rate
@@ -41,6 +48,9 @@ def parse_annual_rate(annual_rate):
         raise ValueError(
             "Invalid annual interest rate."
         )
+
+    # Converts the annual interest rate to Decimal and
+    # restricts the fractional rate to between zero and one.
 
     rate = Decimal(annual_rate)
 
@@ -51,9 +61,11 @@ def parse_annual_rate(annual_rate):
 
     return rate
 
-
 def round_to_cents(amount):
     """Round a Decimal monetary value to integer cents."""
+
+    # Applies half-up rounding before converting
+    # Decimal monetary values into integer cents.
 
     return int(
         amount.quantize(
@@ -71,6 +83,9 @@ def calculate_interest(
     compounds_per_year=12
 ):
     """Calculate estimated interest in integer cents."""
+
+    # Validates the principal amount, calculation period,
+    # interest model and compounding frequency.
 
     if type(principal_cents) is not int:
         raise ValueError(
@@ -113,6 +128,9 @@ def calculate_interest(
 
     rate = parse_annual_rate(annual_rate)
 
+    # Returns zero when interest is disabled or when
+    # the principal, interest rate or elapsed time is zero.
+
     if (
         interest_model == "none"
         or principal_cents == 0
@@ -121,15 +139,24 @@ def calculate_interest(
     ):
         return 0
 
+    # Uses a local high-precision Decimal context
+    # to minimize numerical calculation errors.
+
     with localcontext() as context:
 
         context.prec = 50
 
         principal = Decimal(principal_cents)
 
+        # Converts elapsed days into fractional years
+        # using a fixed 365-day convention.
+
         years = (
             Decimal(days) / Decimal("365")
         )
+
+        # Calculates simple interest using the principal,
+        # annual interest rate and elapsed time.
 
         if interest_model == "simple":
 
@@ -138,6 +165,10 @@ def calculate_interest(
             )
 
         else:
+
+            # Calculates compound interest using the
+            # selected annual compounding frequency
+            # and fractional elapsed time.
 
             periods = Decimal(compounds_per_year)
 

@@ -22,6 +22,8 @@ from app.services.scenario_service import (
     generate_scenario_events
 )
 
+# Restricts the projection engine to supported
+# asset accounts such as checking, savings and cash.
 
 SUPPORTED_ASSET_TYPES = (
     "checking",
@@ -29,12 +31,18 @@ SUPPORTED_ASSET_TYPES = (
     "cash"
 )
 
+# Limits projection duration and event volume
+# to control computational workload.
+
 MAX_PROJECTION_DAYS = 3650
 MAX_PROJECTION_EVENTS = 20000
 
 
 def prepare_interest_settings(balances, interest_settings):
     """Validate optional account-level interest assumptions."""
+
+    # Initializes optional account-specific interest
+    # assumptions and validates the settings structure.
 
     if interest_settings is None:
         interest_settings = {}
@@ -65,6 +73,9 @@ def prepare_interest_settings(balances, interest_settings):
         model = options.get("interest_model", "none")
         frequency = options.get("compounds_per_year", 12)
 
+        # Reuses the interest service to validate rates,
+        # calculation models and compounding frequencies.
+
         calculate_interest(
             principal_cents=0,
             annual_rate=annual_rate,
@@ -93,6 +104,9 @@ def accrue_projection_interest(
     if days <= 0:
         return
 
+    # Converts the elapsed interval between financial
+    # events into fractional years for interest calculations.
+
     years = Decimal(days) / Decimal("365")
 
     for account_id, options in settings.items():
@@ -103,10 +117,16 @@ def accrue_projection_interest(
         if model == "none" or rate == 0:
             continue
 
+        # Includes previously accrued interest in the principal
+        # only when using the compound interest model.
+
         principal = balances[account_id]
 
         if model == "compound":
             principal += accrued_interest[account_id]
+
+        # Prevents interest earnings from being calculated
+        # on nonpositive principal balances.
 
         if principal <= 0:
             continue
@@ -129,11 +149,17 @@ def accrue_projection_interest(
                 growth_factor - Decimal("1")
             )
 
+        # Accumulates unrounded interest to avoid
+        # repeated rounding during the projection.
+
         accrued_interest[account_id] += interest
 
 
 def projected_total(balances, accrued_interest):
     """Return combined projected balance in integer cents."""
+
+    # Combines each account balance with its accrued
+    # interest and rounds individual account totals to cents.
 
     return sum(
         round_to_cents(
@@ -151,6 +177,9 @@ def generate_projection(
     hypothetical_schedules=None
 ):
     """Generate a read-only financial projection."""
+
+    # Establishes a high-precision Decimal context
+    # for the entire financial projection.
 
     with localcontext() as context:
 
@@ -170,6 +199,9 @@ def _generate_projection(
     interest_settings,
     hypothetical_schedules
 ):
+
+    # Validates the user identifier, projection end date
+    # and maximum supported forecasting period.
 
     if type(user_id) is not int or user_id <= 0:
         raise ValueError("Invalid user ID.")
@@ -197,9 +229,15 @@ def _generate_projection(
             "Hypothetical schedules must be a list."
         )
 
+    # Retrieves the user's financial accounts to establish
+    # the starting point of the projection.
+
     accounts = get_user_accounts(user_id)
 
     balances = {}
+
+    # Calculates current balances for supported asset accounts
+    # and converts them to Decimal for projection calculations.
 
     for account in accounts:
 
@@ -216,6 +254,9 @@ def _generate_projection(
 
     starting_balance = int(sum(balances.values()))
 
+    # Tracks estimated interest separately from account
+    # principal throughout the simulation.
+
     accrued_interest = {
         account_id: Decimal("0")
         for account_id in balances
@@ -231,6 +272,9 @@ def _generate_projection(
 
     hypothetical_deposits = 0
     hypothetical_withdrawals = 0
+
+    # Generates future planned and hypothetical transactions
+    # beginning after today's actual account balance.
 
     if end_date > today:
 
@@ -259,12 +303,18 @@ def _generate_projection(
         planned_events = []
         hypothetical_events = []
 
+    # Combines existing financial schedules and hypothetical
+    # scenario events into a single projection event collection.
+
     events = planned_events + hypothetical_events
 
     if len(events) > MAX_PROJECTION_EVENTS:
         raise ValueError(
             "Projection exceeds supported event limit."
         )
+
+    # Establishes deterministic event ordering by date,
+    # planned or hypothetical status and schedule identifier.
 
     events.sort(
         key=lambda event: (
@@ -282,6 +332,10 @@ def _generate_projection(
         "balance_cents": starting_balance
     }]
 
+    # Groups financial events by date so interest accrues
+    # once between event dates rather than between
+    # individual transactions occurring on the same day.
+
     events_by_date = {}
 
     for event in events:
@@ -295,6 +349,9 @@ def _generate_projection(
 
     previous_date = today
 
+    # Processes financial events chronologically and
+    # calculates interest over each elapsed time interval.
+
     for event_date in sorted(events_by_date):
 
         current_date = date.fromisoformat(event_date)
@@ -303,12 +360,18 @@ def _generate_projection(
             current_date - previous_date
         ).days
 
+        # Accrues interest before applying the financial
+        # transactions occurring on the current event date.
+
         accrue_projection_interest(
             balances,
             accrued_interest,
             settings,
             elapsed_days
         )
+
+        # Applies all deposits and withdrawals occurring
+        # on the same financial event date.
 
         for event in events_by_date[event_date]:
 
@@ -320,9 +383,15 @@ def _generate_projection(
                     "Unsupported projection account."
                 )
 
+            # Identifies hypothetical activity so scenario
+            # cash flows can be tracked separately.
+
             is_hypothetical = (
                 event["status"] == "hypothetical"
             )
+
+            # Updates account balances and cumulative cash
+            # flows according to the financial event type.
 
             if event["transaction_type"] == "deposit":
 
@@ -345,6 +414,9 @@ def _generate_projection(
                     "Unsupported projection transaction."
                 )
 
+        # Records a projected balance after processing
+        # all financial events occurring on this date.
+
         timeline.append({
             "date": event_date,
             "balance_cents": projected_total(
@@ -354,6 +426,9 @@ def _generate_projection(
         })
 
         previous_date = current_date
+
+    # Calculates interest from the final processed event
+    # through the requested projection end date.
 
     remaining_days = (
         end_date - previous_date
@@ -377,6 +452,9 @@ def _generate_projection(
             "date": end_date.isoformat(),
             "balance_cents": ending_balance
         })
+
+    # Prepares individual account results including original
+    # balances, earned interest and projected balances.
 
     account_results = []
 
@@ -403,10 +481,17 @@ def _generate_projection(
             )
         })
 
+    # Aggregates rounded interest earnings across
+    # all accounts included in the financial projection.
+
     total_interest = sum(
         item["interest_earned_cents"]
         for item in account_results
     )
+
+    # Returns a structured projection summary containing
+    # cash flows, interest, hypothetical activity,
+    # account-level results and the financial timeline.
 
     return {
         "start_date": today.isoformat(),
@@ -435,11 +520,17 @@ def compare_projections(
 ):
     """Compare a baseline against a hypothetical financial plan."""
 
+    # Generates a baseline forecast using existing
+    # financial schedules without hypothetical activity.
+
     baseline = generate_projection(
         user_id,
         end_date,
         interest_settings
     )
+
+    # Generates an alternative forecast using the same
+    # assumptions plus the proposed hypothetical schedules.
 
     alternative = generate_projection(
         user_id,
@@ -447,6 +538,9 @@ def compare_projections(
         interest_settings,
         hypothetical_schedules
     )
+
+    # Measures the financial impact of the hypothetical
+    # scenario by comparing projected balances and interest.
 
     difference = (
         alternative["projected_balance_cents"]

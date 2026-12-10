@@ -11,11 +11,16 @@ from app.services.transaction_service import (
     create_transaction
 )
 
+# Groups REST API endpoints for confirmed
+# financial transactions.
 
 transactions_bp = Blueprint("transactions", __name__)
 
 
 def serialize_transaction(transaction):
+
+    # Converts a transaction model into a JSON-compatible
+    # dictionary with a standardized ISO-format date.
 
     return {
         "id": transaction.id,
@@ -36,6 +41,9 @@ def list_transactions():
         return jsonify({
             "error": "Demo user is not configured."
         }), 503
+
+    # Retrieves the configured user's transactions
+    # for delivery to the frontend.
 
     transactions = get_user_transactions(user_id)
 
@@ -67,6 +75,10 @@ def add_transaction():
         }), 400
 
     try:
+
+        # Parses the supplied transaction date and requires
+        # the canonical YYYY-MM-DD format.
+
         raw_date = data.get("transaction_date")
 
         if not isinstance(raw_date, str):
@@ -81,6 +93,9 @@ def add_transaction():
                 "Transaction date must use YYYY-MM-DD."
             )
 
+        # Delegates financial validation, account ownership
+        # checks and transaction persistence to the service layer.
+
         transaction = create_transaction(
             user_id,
             data.get("account_id"),
@@ -89,6 +104,9 @@ def add_transaction():
             transaction_date,
             data.get("description")
         )
+
+    # Returns an HTTP 400 response when transaction
+    # input or financial validation fails.
 
     except ValueError as error:
         return jsonify({

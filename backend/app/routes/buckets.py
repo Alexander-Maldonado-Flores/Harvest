@@ -10,11 +10,15 @@ from app.services.bucket_service import (
     calculate_bucket_funding
 )
 
+# Groups REST API endpoints for savings bucket management.
 
 buckets_bp = Blueprint("buckets", __name__)
 
 
 def serialize_bucket(bucket):
+
+    # Serializes bucket information and its calculated
+    # funding into a JSON-compatible dictionary.
 
     return {
         "id": bucket.id,
@@ -35,6 +39,9 @@ def list_buckets():
         return jsonify({
             "error": "Demo user is not configured."
         }), 503
+
+    # Retrieves active savings buckets belonging
+    # to the configured prototype user.
 
     buckets = get_user_buckets(user_id)
 
@@ -66,6 +73,10 @@ def add_bucket():
         }), 400
 
     try:
+
+        # Delegates bucket validation and creation
+        # to the bucket service.
+
         bucket = create_bucket(
             user_id,
             data.get("name")

@@ -12,12 +12,17 @@ from app.services.schedule_service import (
     generate_calendar_events
 )
 
+# Groups REST API endpoints for scheduled transactions
+# and financial calendar event generation.
 
 calendar_bp = Blueprint("calendar", __name__)
 
 
 def parse_date(value, field_name, required=True):
     """Validate and parse a canonical ISO date."""
+
+    # Allows optional dates while enforcing canonical
+    # ISO formatting for supplied date values.
 
     if value is None and not required:
         return None
@@ -44,6 +49,9 @@ def parse_date(value, field_name, required=True):
 
 def serialize_schedule(schedule):
     """Convert a scheduled transaction into JSON data."""
+
+    # Converts scheduled transaction records into
+    # JSON-compatible data for the frontend.
 
     return {
         "id": schedule.id,
@@ -102,6 +110,9 @@ def add_schedule():
 
     try:
 
+        # Parses required and optional schedule dates
+        # before creating a planned financial transaction.
+
         start_date = parse_date(
             data.get("start_date"),
             "Start date"
@@ -112,6 +123,9 @@ def add_schedule():
             "End date",
             required=False
         )
+
+        # Delegates schedule validation and persistence
+        # to the scheduling service.
 
         schedule = create_schedule(
             user_id=user_id,
@@ -148,6 +162,9 @@ def list_calendar_events():
 
     try:
 
+        # Retrieves and validates the requested calendar
+        # date range from HTTP query parameters.
+
         range_start = parse_date(
             request.args.get("start_date"),
             "Start date"
@@ -157,6 +174,9 @@ def list_calendar_events():
             request.args.get("end_date"),
             "End date"
         )
+
+        # Generates planned financial occurrences
+        # within the requested calendar date range.
 
         events = generate_calendar_events(
             user_id,

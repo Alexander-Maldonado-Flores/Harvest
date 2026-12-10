@@ -3,6 +3,8 @@
 from calendar import monthrange
 from datetime import date, timedelta
 
+# Defines the recurrence frequencies supported
+# by Harvest's scheduling and projection services.
 
 SUPPORTED_FREQUENCIES = (
     "once",
@@ -13,6 +15,8 @@ SUPPORTED_FREQUENCIES = (
     "yearly"
 )
 
+# Limits recurrence iterations to prevent
+# excessive processing of long-running schedules.
 
 MAX_OCCURRENCES = 10000
 
@@ -21,15 +25,24 @@ def calculate_monthly_occurrence(start_date, months):
 
     """Calculate a monthly occurrence using the original day."""
 
+    # Converts the original year and month into a continuous
+    # month index so recurrence offsets can cross year boundaries.
+
     month_index = (
         start_date.year * 12
         + start_date.month - 1
         + months
     )
 
+    # Converts the adjusted month index back into
+    # its corresponding calendar year and month.
+
     year, month = divmod(month_index, 12)
 
     month += 1
+
+    # Determines the final valid day of the destination month
+    # and adjusts the original day when necessary.
 
     last_day = monthrange(year, month)[1]
 
@@ -47,6 +60,9 @@ def generate_occurrence_dates(
 ):
 
     """Generate scheduled dates within an inclusive date range."""
+
+    # Validates recurrence dates, supported frequency
+    # and chronological date range boundaries.
 
     dates = (start_date, range_start, range_end)
 
@@ -69,6 +85,9 @@ def generate_occurrence_dates(
                 "End date cannot precede start date."
             )
 
+    # Restricts recurrence generation to the earlier
+    # of the requested range end and schedule end date.
+
     effective_end = range_end
 
     if end_date is not None:
@@ -83,6 +102,9 @@ def generate_occurrence_dates(
 
     index = 0
 
+    # Generates recurrence dates within the supported
+    # iteration limit and effective ending date.
+
     while current_date <= effective_end:
 
         if index >= MAX_OCCURRENCES:
@@ -90,13 +112,23 @@ def generate_occurrence_dates(
                 "Recurrence exceeds supported occurrence limit."
             )
 
+        # Includes only occurrences falling within
+        # the requested calendar or projection range.
+
         if current_date >= range_start:
             occurrences.append(current_date)
+
+        # Stops recurrence generation after processing
+        # a one-time financial transaction.
 
         if frequency == "once":
             break
 
         index += 1
+
+        # Calculates each occurrence relative to the
+        # original start date to maintain consistent recurrence
+        # intervals and avoid cumulative calendar drift.
 
         try:
 

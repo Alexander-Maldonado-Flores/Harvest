@@ -8,6 +8,8 @@ from sqlalchemy.engine import URL
 from app import create_app
 from app.extensions import db
 
+# Verifies that the application starts in testing mode
+# and returns a successful health check response.
 
 def test_health(test_app):
     assert test_app.testing
@@ -15,6 +17,8 @@ def test_health(test_app):
     assert response.status_code == 200
     assert response.json == {"status": "ok"}
 
+# Verifies the default development configuration
+# when environment variable overrides are absent.
 
 def test_development_defaults(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
@@ -24,6 +28,9 @@ def test_development_defaults(monkeypatch):
     assert app.secret_key is None
     assert app.config["SQLALCHEMY_DATABASE_URI"] == "sqlite:///harvest.db"
 
+# Verifies that development database overrides work
+# and that in-memory test databases remain isolated
+# from persistent development data.
 
 def test_sqlite_override_and_isolation(test_app, monkeypatch, tmp_path):
     path = tmp_path / "synthetic-dev.db"
@@ -38,6 +45,10 @@ def test_sqlite_override_and_isolation(test_app, monkeypatch, tmp_path):
             connection.execute(text("CREATE TABLE synthetic (value INTEGER)"))
             connection.execute(text("INSERT INTO synthetic VALUES (42)"))
         db.engine.dispose()
+
+    # Records the original database file hash to verify
+    # that automated testing does not modify its contents.
+
     original_hash = sha256(path.read_bytes()).digest()
 
     isolated_app = create_app(testing=True)
@@ -62,6 +73,8 @@ def test_sqlite_override_and_isolation(test_app, monkeypatch, tmp_path):
         assert connection.scalar(text("SELECT count(*) FROM sqlite_master WHERE name = 'synthetic'")) == 0
     assert sha256(path.read_bytes()).digest() == original_hash
 
+# Verifies that unsupported database engines
+# are rejected during application initialization.
 
 def test_other_database_engines_are_rejected(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql:///example")

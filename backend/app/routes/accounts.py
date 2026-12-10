@@ -10,12 +10,17 @@ from app.services.account_service import (
     create_account
 )
 
+# Groups account-related REST API endpoints
+# for registration within the Flask application.
 
 accounts_bp = Blueprint("accounts", __name__)
 
 
 @accounts_bp.get("/accounts")
 def list_accounts():
+
+    # Retrieves the configured prototype user and
+    # returns an error if the configuration is invalid.
 
     user_id = current_app.config.get("DEMO_USER_ID")
 
@@ -27,6 +32,9 @@ def list_accounts():
     accounts = get_user_accounts(user_id)
 
     result = []
+
+    # Calculates current balances for supported asset
+    # accounts and prepares their JSON representations.
 
     for account in accounts:
 
@@ -60,12 +68,18 @@ def add_account():
             "error": "Demo user is not configured."
         }), 503
 
+    # Parses the incoming JSON request and rejects
+    # invalid request structures.
+
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
         return jsonify({
             "error": "A JSON object is required."
         }), 400
+
+    # Delegates account creation and financial validation
+    # to the account service.
 
     try:
         account = create_account(
@@ -74,6 +88,9 @@ def add_account():
             data.get("account_type"),
             data.get("opening_balance_cents", 0)
         )
+
+    # Converts service validation errors into
+    # HTTP 400 client error responses.
 
     except ValueError as error:
         return jsonify({

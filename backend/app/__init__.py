@@ -6,10 +6,15 @@ from flask import Flask
 from config import database_uri
 from .extensions import db
 
+# Create and configure the Flask application
+# either for normal execution or for testing purposes.
 
 def create_app(*, testing=False):
 
     app = Flask(__name__)
+
+    # Configures the database connection and testing environment
+    # before initializing SQLAlchemy.
 
     app.config.update(
         TESTING=testing,
@@ -17,6 +22,9 @@ def create_app(*, testing=False):
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         DEMO_USER_ID=None
     )
+
+    # Loads deployment-specific configuration from environment variables;
+    # we're doing variables you know to not hardcode secrets in the source code.
 
     if not testing:
 
@@ -29,6 +37,10 @@ def create_app(*, testing=False):
         demo_user_id = os.environ.get("DEMO_USER_ID")
 
         if demo_user_id is not None:
+
+            # Here we are rejecting invalid or improperly formatted
+            # demo user Identifiers before converting them into ints
+            # while at the same time ensuring that they are within SQLite's supported range.
 
             if (
                 not demo_user_id.isascii()
@@ -49,19 +61,24 @@ def create_app(*, testing=False):
 
             app.config["DEMO_USER_ID"] = parsed_id
 
+    # Associates the SQLAlchemy database extension with the
+    # configured Flask application.
+
     db.init_app(app)
 
-    # Register database initialization commands.
+    # Registers database initialization commands.
 
     from app.database import init_app as init_database
 
     init_database(app)
 
-    # Register database models.
+    # Imports database models so SQLAlchemy can recognize
+    # the table definitions.
 
     from . import models
 
-    # Register bucket API routes.
+    # Blueprints Organize API endpoints into separate modules
+    # according to their financial responsibilities.
 
     from .routes.buckets import buckets_bp
 
@@ -103,7 +120,8 @@ def create_app(*, testing=False):
 
     app.register_blueprint(projections_bp)
 
-    # Backend health endpoint.
+    # Backend health endpoint just to see whether backend server is
+    # responding.
 
     @app.get("/health")
     def health():

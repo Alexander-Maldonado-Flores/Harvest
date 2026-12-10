@@ -24,6 +24,8 @@ from app.models import (
 
 DEMO_DISPLAY_NAME = "Harvest Demo"
 
+# Registers a Flask command that initializes missing database
+# tables using the application's SQLAlchemy models.
 
 @click.command("init-db")
 @with_appcontext
@@ -36,15 +38,23 @@ def init_db():
         "Harvest database initialized successfully."
     )
 
+# Registers a command for generating synthetic financial records
+# for testing and demonstration purposes.
 
 @click.command("seed-demo")
 @with_appcontext
 def seed_demo():
     """Populate an empty local database with synthetic data."""
 
+    # Determines the expected database location to prevent demonstration
+    # data from being inserted into another database.
+
     expected_path = (
         Path(current_app.instance_path) / "harvest.db"
     ).resolve()
+
+    # Verifies that the configured database is persistent rather than a
+    # temporary in-memory database.
 
     database = db.engine.url.database
 
@@ -53,6 +63,9 @@ def seed_demo():
         raise click.ClickException(
             "A persistent local database is required."
         )
+
+    # Stops seeding if the configured database does not match the expected
+    # local Harvest database.
 
     if Path(database).resolve() != expected_path:
 
@@ -70,7 +83,8 @@ def seed_demo():
         ScheduledTransaction
     )
 
-    # Do not overwrite existing financial records.
+    # Checks every database table before inserting demo data.
+    # Stops the operation if any existing records are found.
 
     for model in database_models:
 
@@ -90,12 +104,18 @@ def seed_demo():
             display_name=DEMO_DISPLAY_NAME
         )
 
+
         db.session.add(user)
+
+        # Flushes the session to obtain the generated user ID without
+        # committing the demonstration data.
+
         db.session.flush()
 
         user_id = user.id
 
-        # Create demonstration financial accounts.
+        # Create demonstration financial accounts with opening balances
+        # stored as integer cents to maintain money precision.
 
         checking = Account(
             user_id=user_id,
@@ -143,7 +163,8 @@ def seed_demo():
 
         db.session.flush()
 
-        # Create confirmed financial transactions.
+        # Creates historical deposits and withdrawals representing
+        # completed financial activity for the demonstration accounts.
 
         paycheck = Transaction(
             user_id=user_id,
@@ -190,7 +211,8 @@ def seed_demo():
 
         db.session.flush()
 
-        # Allocate savings without creating additional money.
+        # Distributes funds from an existing savings transaction into
+        # seperate buckets without increasing total account balances.
 
         allocations = [
             Allocation(
@@ -215,7 +237,8 @@ def seed_demo():
 
         db.session.add_all(allocations)
 
-        # Create financial goals.
+        # Creates financial targets associated with savings buckets,
+        # including target amounts and expected completion dates.
 
         goals = [
             Goal(
@@ -243,7 +266,8 @@ def seed_demo():
 
         db.session.add_all(goals)
 
-        # Create future recurring financial activity.
+        # Create recurring future deposits and withdrawals
+        # for financial scheduling and projection calculations.
 
         schedules = [
             ScheduledTransaction(
@@ -286,7 +310,13 @@ def seed_demo():
 
         db.session.add_all(schedules)
 
+        # Commits the demonstration records after all required database
+        # objects have been created successfully.
+
         db.session.commit()
+
+    # Rolls back uncommitted changes if an error occurs, preventing
+    # partially saved demonstration data.
 
     except Exception:
 
@@ -306,6 +336,8 @@ def seed_demo():
     click.echo("Allocations: 3")
     click.echo("Scheduled transactions: 4")
 
+# Registers database management commands with the Flask application
+# so devs can execute them from the command line.
 
 def init_app(app):
 

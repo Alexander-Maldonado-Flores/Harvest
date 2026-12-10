@@ -9,6 +9,9 @@ from app.models import Account, Transaction, User
 def get_user_accounts(user_id):
     """Retrieve all financial accounts belonging to a user."""
 
+    # Retrieves accounts belonging to the specified user
+    # and returns them in consistent ID order.
+
     return Account.query.filter_by(
         user_id=user_id
     ).order_by(Account.id).all()
@@ -16,6 +19,9 @@ def get_user_accounts(user_id):
 
 def calculate_account_balance(user_id, account_id):
     """Calculate the current balance of an asset account."""
+
+    # Verifies account ownership before calculating
+    # the current financial balance.
 
     account = Account.query.filter_by(
         id=account_id,
@@ -30,11 +36,18 @@ def calculate_account_balance(user_id, account_id):
     ):
         raise ValueError("Unsupported asset account type.")
 
+    # Retrieves transactions belonging to the account
+    # and excludes future-dated financial activity.
+
     transactions = Transaction.query.filter(
         Transaction.account_id == account_id,
         Transaction.user_id == user_id,
         Transaction.transaction_date <= date.today()
     ).all()
+
+    # Calculates the current balance by adding confirmed
+    # deposits and subtracting withdrawals from the
+    # account's opening balance.
 
     balance = account.opening_balance_cents
 
@@ -57,6 +70,9 @@ def create_account(
 ):
     """Create a financial account for an existing user."""
 
+    # Validates the user identifier, account name
+    # and supported financial account type.
+
     if type(user_id) is not int or user_id <= 0:
         raise ValueError("Invalid user ID.")
 
@@ -76,6 +92,9 @@ def create_account(
     ):
         raise ValueError("Unsupported account type.")
 
+    # Requires a nonnegative opening balance stored
+    # as integer cents within SQLite's storage limit.
+
     if type(opening_balance_cents) is not int:
         raise ValueError("Opening balance must be integer cents.")
 
@@ -84,6 +103,9 @@ def create_account(
 
     if opening_balance_cents > 9223372036854775807:
         raise ValueError("Opening balance exceeds storage limit.")
+
+    # Confirms that the account owner exists
+    # before creating the financial account.
 
     user = db.session.get(User, user_id)
 
@@ -98,6 +120,9 @@ def create_account(
     )
 
     db.session.add(account)
+
+    # Commits the new account and rolls back the
+    # database session if persistence fails.
 
     try:
         db.session.commit()

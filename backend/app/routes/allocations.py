@@ -9,11 +9,16 @@ from app.services.allocation_service import (
     create_allocation
 )
 
+# Groups REST API endpoints for allocating
+# existing deposit funds to savings buckets.
 
 allocations_bp = Blueprint("allocations", __name__)
 
 
 def serialize_allocation(allocation):
+
+    # Converts an allocation record into a
+    # JSON-compatible representation.
 
     return {
         "id": allocation.id,
@@ -32,6 +37,9 @@ def list_allocations():
         return jsonify({
             "error": "Demo user is not configured."
         }), 503
+
+    # Retrieves allocation records associated
+    # with the configured prototype user.
 
     allocations = get_user_allocations(user_id)
 
@@ -55,6 +63,8 @@ def add_allocation():
             "error": "Demo user is not configured."
         }), 503
 
+    # Validates the structure of the incoming JSON request.
+
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
@@ -63,12 +73,20 @@ def add_allocation():
         }), 400
 
     try:
+
+        # Delegates allocation creation to the service layer,
+        # which verifies ownership, deposit eligibility
+        # and available unallocated transaction funds.
+
         allocation = create_allocation(
             user_id,
             data.get("transaction_id"),
             data.get("bucket_id"),
             data.get("amount_cents")
         )
+
+    # Converts rejected allocation requests into
+    # HTTP 400 client error responses.
 
     except ValueError as error:
         return jsonify({

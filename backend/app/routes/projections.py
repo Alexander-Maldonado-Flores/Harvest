@@ -29,12 +29,15 @@ from app.services.scenario_service import (
     MAX_SCENARIO_SCHEDULES
 )
 
+# Groups REST API endpoints for financial forecasting,
+# hypothetical scenarios and projection capabilities.
 
 projections_bp = Blueprint(
     "projections",
     __name__
 )
 
+# Retrieves and validates the configured prototype user.
 
 def get_demo_user_id():
 
@@ -47,6 +50,8 @@ def get_demo_user_id():
 
     return user_id
 
+# Converts a canonical ISO date string into a
+# Python date object for projection calculations.
 
 def parse_projection_date(value):
 
@@ -70,6 +75,8 @@ def parse_projection_date(value):
             "End date must use YYYY-MM-DD."
         ) from None
 
+# Normalizes account-specific interest settings
+# received through JSON requests.
 
 def parse_interest_settings(value):
 
@@ -110,6 +117,8 @@ def parse_interest_settings(value):
 
     return settings
 
+# Extracts and validates the projection date,
+# interest assumptions and hypothetical schedules.
 
 def parse_projection_request():
 
@@ -163,6 +172,9 @@ def create_projection():
             hypothetical_schedules
         ) = parse_projection_request()
 
+        # Executes a read-only financial forecast using
+        # validated projection inputs.
+
         result = generate_projection(
             user_id=user_id,
             end_date=end_date,
@@ -197,6 +209,9 @@ def create_projection_comparison():
             hypothetical_schedules
         ) = parse_projection_request()
 
+        # Compares baseline and hypothetical financial
+        # projections to calculate scenario differences.
+
         result = compare_projections(
             user_id=user_id,
             end_date=end_date,
@@ -214,6 +229,10 @@ def create_projection_comparison():
 
 
 @projections_bp.get("/projections/capabilities")
+
+# Exposes supported financial models, calculation limits
+# and current prototype capabilities to API clients.
+
 def projection_capabilities():
 
     return jsonify({
